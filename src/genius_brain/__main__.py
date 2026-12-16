@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from .instrument import BrainedInstrument, Intent
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(prog="genius_brain")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("demo", help="write demo.mid, demo.wav and ledger.json")
+    d.add_argument("--out", default="out")
+    d.add_argument("--key", default="C")
+    d.add_argument("--mode", default="major")
+    d.add_argument("--progression", default="I vi IV V")
+    d.add_argument("--tempo", type=float, default=90.0)
+    f = sub.add_parser("flow", help="write a flow (biggie|singer) guide track, ledger and Suno block")
+    f.add_argument("--style", choices=["biggie", "singer"], default="biggie")
+    f.add_argument("--out", default="out")
+    f.add_argument("--key", default="A")
+    f.add_argument("--mode", default="minor")
+    f.add_argument("--progression", default="i VI III VII")
+    f.add_argument("--tempo", type=float, default=90.0)
+    f.add_argument("--bars", type=int, default=4)
+    f.add_argument("--density", type=int, default=11)
+    f.add_argument("--lyrics-file", default="")
+    c = sub.add_parser("studio-check", help="pitch/vibrato check of a 16-bit mono/stereo WAV")
+    c.add_argument("wav")
+    c.add_argument("--fmin", type=float, default=100.0)
+    c.add_argument("--fmax", type=float, default=900.0)
+    e = sub.add_parser("enigma", help="compose + render a full Enigmatic Music piece")
+    e.add_argument("--out", default="out_enigma")
+    e.add_argument("--key", default="D")
+    e.add_argument("--mode", default="phrygian")
+    e.add_argument("--tempo", type=float, default=72.0)
+    e.add_argument("--seed", type=int, default=7)
+    e.add_argument("--vocal", choices=["none", "singer", "biggie"], default="none")
+    e.add_argument("--lyrics-file", default="")
+    e.add_argument("--sr", type=int, default=16000)
+    e.add_argument("--no-stems", action="store_true")
+    e.add_argument("--mixer", choices=["motif", "simple"], default="motif")
+    e.add_argument("--quality", choices=["fast", "full"], default="fast")
+    e.add_argument("--target-lufs", type=float, default=None,
+                   help="default: the style's suggested loudness, else -16")
+    e.add_argument("--vocal-style", default=None,
+                   help="Secret Voice strip for lead/rap stems; see `styles`")
+    sub.add_parser("styles", help="list the Secret Voice vocal styles")
+    v = sub.add_parser("verify", help="verify an output folder against its manifest.json")
+    v.add_argument("dir")
+    a = ap.parse_args()
+    if a.cmd == "styles":
+        from .instrument.voicechain import load_catalog
+        for st in load_catalog()["styles"]:
+            lu = st.get("suggested_lufs")
+            print(f"{st['id']:26s} {st['name']:30s} {('%g LUFS' % lu) if lu else '-':>10s}  {st['origin']}")
+        return 0
+    if a.cmd == "verify":
+        from .instrument.safeio import verify_manifest
+        probs = verify_manifest(Path(a.dir))
+        print("OK" if not probs else "\n".join(probs))
+        return 1 if probs else 0
+    if a.cmd == "enigma":
+        from .instrument.enigma import EnigmaSpec, compose
+        lyr = Path(a.lyrics_file).read_text() if a.lyrics_file else ""
+        song = compose(EnigmaSpec(a.key, a.mode, a.tempo, a.seed, vocal=a.vocal, lyrics=lyr))
+        m = song.write_all(Path(a.out), a.sr, stems=not a.no_stems, mixer=a.mixer,
+                           quality=a.quality, target_lufs=a.target_lufs, vocal_style=a.vocal_style)
+        print(f"{m['bars']} bars, gears={[s['gear'] for s in m['sections']]}, "
+              f"ledger_ok={m['ledger_ok']}")
+        return 0
+    if a.cmd == "studio-check":
+        from .instrument.studio import check_wav
+        print(json.dumps(check_wav(Path(a.wav), a.fmin, a.fmax), indent=2))
+        return 0
+    if a.cmd == "flow":
+        from .instrument import FlowSpec
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        lyr = Path(a.lyrics_file).read_text() if a.lyrics_file else ""
+        fp = BrainedInstrument().play_flow(Intent(a.key, a.mode, a.progression, a.tempo),
+                                           FlowSpec(a.style, a.bars, a.density, lyrics=lyr))
+        fp.write_midi(out / f"flow_{a.style}.mid")
+        (out / f"flow_{a.style}.json").write_text(json.dumps(
+            {"gear": fp.gear.value, "score": fp.score, "fit": fp.fit, "suno": fp.suno,
+             "slots": [s.__dict__ for s in fp.slots], "ledger": fp.ledger.entries}, indent=2))
+        print(f"{a.style}: gear={fp.gear.value} slots={len(fp.slots)} score={fp.score:.1f}")
+        return 0
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    perf = BrainedInstrument().play(Intent(a.key, a.mode, a.progression, a.tempo))
+    perf.write_midi(out / "demo.mid")
+    perf.write_wav(out / "demo.wav")
+    (out / "ledger.json").write_text(json.dumps(perf.ledger.entries, indent=2))
+    print(f"gear={perf.gear.value} attempts={perf.attempts} cost={perf.cost:.1f} "
+          f"ledger_ok={perf.ledger.verify()}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

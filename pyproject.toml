@@ -1,0 +1,32 @@
+[project]
+name = "genius-brain-instrument"
+version = "0.1.0"
+description = "Genius Brain: a traceable reasoning-gear router that drives a software music instrument. Clean-room, stdlib-only."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff", "mypy"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"genius_brain.instrument" = ["motif_weights/*", "secret_voice/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
