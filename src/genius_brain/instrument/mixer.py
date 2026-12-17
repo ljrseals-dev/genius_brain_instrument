@@ -353,14 +353,16 @@ def loudness(left: list[float], right: list[float], sr: int) -> dict[str, float]
 
 
 # ---------------- mix ----------------
-ROLE_MAP = {"pad": "keys", "bass": "bass", "pulse": "guitar", "lead": "vocal", "rap": "vocal"}
+ROLE_MAP = {"pad": "keys", "bass": "bass", "pulse": "guitar", "lead": "vocal", "rap": "vocal",
+            "kick": "kick", "808": "bass"}
 R_DELAYS = (31.3, 35.9, 42.7, 46.1)
 
 
 def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] | None = None,
               target_lufs: float = -16.0, tp_ceiling_db: float = -1.0, reverb_mix: float = 0.28,
               quality: str = "fast",
-              vocal_style: str | None = None) -> tuple[list[float], list[float], dict[str, object]]:
+              vocal_style: str | None = None, cat: tuple[str, ...] = (),
+              tempo: float = 90.0) -> tuple[list[float], list[float], dict[str, object]]:
     presets = load_role_presets()
     style = None
     if vocal_style:
@@ -400,6 +402,23 @@ def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] |
             R[i] += v * gr
     L = reverb(L, sr, mix=reverb_mix)
     R = reverb(R, sr, mix=reverb_mix, delays_ms=R_DELAYS)
+    cat_report: dict[str, object] = {}
+    if cat:
+        from .cat_recipes import PRESERVES_FOLD_DOWN, apply_recipe, fold_down_error
+        from .recipe_search import apply_chain, search_recipes
+        chain = list(cat)
+        if chain == ["auto"]:
+            found = search_recipes(L, R, sr, tempo)
+            chain = list(found["top"][0]["chain"])  # type: ignore[index]
+            cat_report["search"] = found
+            cat_report["note"] = ("a 'cycle' step replaces the mix's own side signal with a regenerated one; "
+                                  "the mono fold-down is unchanged either way")
+        l0, r0 = L, R
+        if chain != ["identity"]:
+            L, R = apply_chain(L, R, sr, chain, tempo)
+        cat_report.update({"chain": chain, "fold_down_error": fold_down_error(l0, r0, L, R),
+                           "all_preserve_fold_down": all(PRESERVES_FOLD_DOWN.get(c.split(":")[0], False)
+                                                         for c in chain if c != "identity")})
     before = loudness(L, R, sr)
     g_db = target_lufs - before["integrated_lufs"] if before["integrated_lufs"] > -70 else 0.0
     limited = False
@@ -413,5 +432,5 @@ def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] |
     return L, R, {"stems": rep, "loudness_before": before, "loudness_after": after,
                   "gain_db": round(g_db, 2), "true_peak_limited": limited,
                   "target_lufs": target_lufs, "tp_ceiling_db": tp_ceiling_db, "quality": quality,
-                  "vocal_style": vocal_style,
+                  "vocal_style": vocal_style, "cat": cat_report,
                   "shaper_tables_valid": {k: shaper_table(k).valid for k in KINDS}}

@@ -74,9 +74,28 @@ interpretive sketches of the book's case studies, each listing which numbers the
 are my choices. Styles carry a SHA-256 digest and a suggested loudness (book delivery table); an
 explicit `--target-lufs` wins. Not ported: the formant shifter (bypassed in every preset).
 
+## Tuned drums and the A reference
+`--drums` adds a kick and an 808 (the 808 replaces the sine bass). Both are pitched: the kick's settled
+body is the key's tonic (window G1..F#2), each 808 note is the current chord root (window D1..C#2), and
+A4 = `--a4` Hz (default 440) is the reference for every pitched stem. The pitch sweep only adds attack.
+`manifest.json -> tuning` measures the *rendered* stems (zero-crossing fundamental in a settled window)
+against the target Hz, per hit, in cents, with a 10-cent tolerance; the demo measured 0.0 and 0.3 cents.
+`--iron 0..1` adds Jiles-Atherton colour to the 808 (ported from the Fenwal-AJ scaffold; tested not to
+move the fundamental). `--search-drums` brute-forces kick recipes on a grid (tuning must be within
+5 cents, then a heuristic sub/punch/tail score) and writes `drum_recipes.json`.
+
+## Cutting the Cat recipes and recipe search
+`--cat anchor,cycle:0.3,orbit:beat:0.6,section:8:0.3,tape_pair,pingpong` applies ported recipes from
+your Cutting-the-Cat repo after the stereo reverb; the first four keep the mono fold-down exactly
+(measured and reported), the last two do not. `--cat auto` runs my own exhaustive grid search (80 chains
+of cycle/orbit/anchor on a 6 s excerpt, scored by `koan_score` plus an anchor-level penalty) and applies
+the winner; the ranking is in `recipes_found.json`. This is not the Brute Genius server or
+Equation-Solver-v2 (neither was reachable from here), and `koan_score` is an unvalidated heuristic. A
+`cycle` step replaces the mix's own side signal with a regenerated one.
+
 ## Status (honest)
 - Tested: router, escalation, ledger tamper detection, redaction, voicing optimality, MIDI header,
-  synth envelopes/polyphony, escalation end to end (60 tests).
+  synth envelopes/polyphony, escalation end to end (67 tests).
 - Not done: real-time audio output, Web MIDI input, GUI, a sound that rivals a sampled instrument,
   real model providers (both are STUBs), lint/type-check runs.
 - See `docs/ROADMAP.md` for the path to a full instrument and `docs/RESEARCH.md` for sources.

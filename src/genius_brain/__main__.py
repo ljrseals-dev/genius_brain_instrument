@@ -32,7 +32,7 @@ def main() -> int:
     c.add_argument("--fmax", type=float, default=900.0)
     e = sub.add_parser("enigma", help="compose + render a full Enigmatic Music piece")
     e.add_argument("--out", default="out_enigma")
-    e.add_argument("--key", default="D")
+    e.add_argument("--key", default="A")
     e.add_argument("--mode", default="phrygian")
     e.add_argument("--tempo", type=float, default=72.0)
     e.add_argument("--seed", type=int, default=7)
@@ -46,6 +46,11 @@ def main() -> int:
                    help="default: the style's suggested loudness, else -16")
     e.add_argument("--vocal-style", default=None,
                    help="Secret Voice strip for lead/rap stems; see `styles`")
+    e.add_argument("--drums", action="store_true", help="tuned kick + 808 (808 replaces the sine bass)")
+    e.add_argument("--a4", type=float, default=440.0, help="tuning reference, Hz (default 440)")
+    e.add_argument("--iron", type=float, default=0.0, help="0..1 Jiles-Atherton colour on the 808")
+    e.add_argument("--search-drums", action="store_true", help="brute-force kick recipes, use the best")
+    e.add_argument("--cat", default="", help="comma list: anchor,cycle:0.3,orbit:beat:0.6,... or 'auto'")
     sub.add_parser("styles", help="list the Secret Voice vocal styles")
     v = sub.add_parser("verify", help="verify an output folder against its manifest.json")
     v.add_argument("dir")
@@ -62,13 +67,26 @@ def main() -> int:
         print("OK" if not probs else "\n".join(probs))
         return 1 if probs else 0
     if a.cmd == "enigma":
+        from .instrument.drums import KICK_WINDOW, DrumRecipe, pitch_in_window, search_kick_recipes
         from .instrument.enigma import EnigmaSpec, compose
+        from .instrument.theory import key_pc, midi_to_hz
         lyr = Path(a.lyrics_file).read_text() if a.lyrics_file else ""
-        song = compose(EnigmaSpec(a.key, a.mode, a.tempo, a.seed, vocal=a.vocal, lyrics=lyr))
+        recipe, found = None, []
+        if a.search_drums:
+            f_t = midi_to_hz(pitch_in_window(key_pc(a.key), KICK_WINDOW), a.a4)
+            found = search_kick_recipes(f_t, min(a.sr, 16000))
+            recipe = DrumRecipe(**found[0]["recipe"]) if found else None
+        song = compose(EnigmaSpec(a.key, a.mode, a.tempo, a.seed, vocal=a.vocal, lyrics=lyr,
+                                  drums=a.drums, a4=a.a4, kick_recipe=recipe, iron=a.iron))
+        song.drum_search = found
         m = song.write_all(Path(a.out), a.sr, stems=not a.no_stems, mixer=a.mixer,
-                           quality=a.quality, target_lufs=a.target_lufs, vocal_style=a.vocal_style)
+                           quality=a.quality, target_lufs=a.target_lufs, vocal_style=a.vocal_style,
+                           cat=tuple(x for x in a.cat.split(",") if x))
         print(f"{m['bars']} bars, gears={[s['gear'] for s in m['sections']]}, "
               f"ledger_ok={m['ledger_ok']}")
+        for k, t in m["tuning"].items():
+            print(f"tuning {k}: notes={t['notes']} max_err={t['max_abs_cents']} cents "
+                  f"in_tol={t['within_tolerance']} (A4={m['tuning_reference']['a4_hz']} Hz)")
         return 0
     if a.cmd == "studio-check":
         from .instrument.studio import check_wav

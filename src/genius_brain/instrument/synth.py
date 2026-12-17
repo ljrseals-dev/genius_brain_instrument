@@ -72,6 +72,7 @@ class Synth:
     vib_depth: float = 0.0
     vib_delay: float = 0.25
     harmonics: tuple[tuple[int, float], ...] = HARMONICS
+    a4: float = 440.0
     _voices: dict[int, _Voice] = field(default_factory=dict)
     _dying: list[_Voice] = field(default_factory=list)
 
@@ -81,7 +82,7 @@ class Synth:
         self.note_off(midi)
         if len(self._voices) >= self.max_voices:
             self.note_off(next(iter(self._voices)))
-        inc = 2 * math.pi * midi_to_hz(midi) / self.sr
+        inc = 2 * math.pi * midi_to_hz(midi, self.a4) / self.sr
         self._voices[midi] = _Voice(midi, max(0.0, min(1.0, vel)), inc, self.sr,
                                     self.attack, self.decay, self.sustain, self.release,
                                     vib_rate=self.vib_rate, vib_depth=self.vib_depth,
@@ -114,7 +115,7 @@ class Synth:
 def render_events(events: list[tuple[float, float, int, float]], tempo: float,
                   sr: int = 22050, tail: float = 0.6,
                   vibrato: tuple[float, float, float] | None = None,
-                  timbre: dict[str, object] | None = None) -> list[float]:
+                  timbre: dict[str, object] | None = None, a4: float = 440.0) -> list[float]:
     """events: (start_beat, dur_beats, midi, velocity)."""
     spb = 60.0 / tempo
     tl: list[tuple[int, int, int, float]] = []  # (sample, order, midi, vel) vel<0 => off
@@ -122,7 +123,7 @@ def render_events(events: list[tuple[float, float, int, float]], tempo: float,
         tl.append((round(start * spb * sr), 1, midi, vel))
         tl.append((round((start + dur) * spb * sr), 0, midi, -1.0))
     tl.sort()
-    synth = Synth(sr=sr)
+    synth = Synth(sr=sr, a4=a4)
     for k, v in (timbre or {}).items():
         if k in ("attack", "decay", "sustain", "release", "harmonics"):
             setattr(synth, k, v)

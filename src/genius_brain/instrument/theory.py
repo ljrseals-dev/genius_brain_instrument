@@ -20,8 +20,9 @@ _ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7}
 _TOKEN = re.compile(r"^(?P<a>[b#]?)(?P<r>[ivIV]+)(?P<s>maj7|dim|7)?$")
 
 
-def midi_to_hz(m: int) -> float:
-    return 440.0 * 2.0 ** ((m - 69) / 12.0)
+def midi_to_hz(m: int, a4: float = 440.0) -> float:
+    """Equal temperament with A4 (midi 69) = a4 Hz."""
+    return a4 * 2.0 ** ((m - 69) / 12.0)
 
 
 def key_pc(key: str) -> int:

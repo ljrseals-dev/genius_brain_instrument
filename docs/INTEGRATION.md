@@ -40,3 +40,18 @@ Upstream caveats still apply: shaper weights are fits to analytic curves, preset
 | FormantShifter | not ported (every preset bypasses it) |
 Upstream quirk kept faithfully: tube saturation has about -1.04 dB small-signal gain (bias slope sech^2(0.35)), although a comment says unity.
 Latency: the limiter's 1.5 ms look-ahead is compensated by trimming. ProDither runs at the end of the strip, but the engine's pan/reverb/normalise stages follow it, so it is not the last operation in the final mix.
+
+## Cutting the Cat (ported into `instrument/cat_recipes.py`, `recipe_search.py`)
+| Repo piece | Here |
+|---|---|
+| cut / regenerate / anchor / cycle, `make_d_prime` (17 ms decorrelated or noise, rms-scaled) | ported (biquad cascades instead of SciPy; noise uses Python's PRNG) |
+| orbit_difference, section_cut_regenerate, tape_pair, pingpong | ported |
+| fold_down_error, mono_compat, side_ratio, anchor_level, koan_score | ported (anchor_level computed with the exact M/S identity) |
+| Real-time use, reward hook, engine adapter | not ported |
+
+## Fenwal-AJ (Jiles-Atherton)
+`drums.jiles_atherton` is a port of the bounded Euler JA model (parameters are generic, not identified from a real
+transformer; run at base rate, no oversampling). The DAC-style RVQ codec and the Fenwal stem generator are not used.
+
+## Tuning reference
+A4 = 440 Hz by default (`--a4`). Equal temperament throughout. The kick/808 pitch windows are my choice.

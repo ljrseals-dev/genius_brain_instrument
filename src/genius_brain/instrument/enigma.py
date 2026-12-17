@@ -18,6 +18,8 @@ from ..providers import ModelProvider
 from ..provenance import Ledger
 from .flow import FlowSpec, Slot, fit_report, rap_slots, singer_slots, slot_events
 from .fx import normalize, reverb
+from .drums import (BASS_WINDOW, DEFAULT_KICK, KICK_WINDOW, DrumRecipe, pitch_in_window,
+                    render_drums, tuning_report)
 from .harmonia_bridge import conditioning
 from .midi import to_smf_multitrack
 from .safeio import atomic_write_bytes, atomic_write_text, safe_join, sha256_file
@@ -53,18 +55,26 @@ DEFAULT_SECTIONS = (SectionSpec("intro", 2, 0.25), SectionSpec("verse", 4, 0.6),
 
 @dataclass(frozen=True)
 class EnigmaSpec:
-    key: str = "D"
+    key: str = "A"
     mode: str = "phrygian"
     tempo: float = 72.0
     seed: int = 7
     sections: tuple[SectionSpec, ...] = DEFAULT_SECTIONS
     vocal: str = "none"  # "none" | "singer" | "biggie"
     lyrics: str = ""
+    drums: bool = False  # tuned kick + 808 (the 808 replaces the sine bass track)
+    a4: float = 440.0  # tuning reference for every pitched stem
+    kick_recipe: DrumRecipe | None = None
+    iron: float = 0.0  # 0..1 Jiles-Atherton colour on the 808
 
     def __post_init__(self) -> None:
         if self.mode not in TEMPLATES:
             raise ValueError(f"mode must be one of {sorted(TEMPLATES)}")
         key_pc(self.key)
+        if not 400.0 <= self.a4 <= 480.0:
+            raise ValueError("a4 must be within 400..480 Hz")
+        if not 0.0 <= self.iron <= 1.0:
+            raise ValueError("iron must be 0..1")
         if self.vocal not in ("none", "singer", "biggie"):
             raise ValueError("vocal must be none, singer or biggie")
 
@@ -81,9 +91,10 @@ TIMBRES: dict[str, dict[str, object]] = {
     "rap": dict(attack=0.003, decay=0.05, sustain=0.2, release=0.05,
                 harmonics=((1, 1.0), (2, 0.6), (4, 0.3))),
 }
-GAIN = {"pad": 0.8, "bass": 0.9, "pulse": 0.6, "lead": 0.9, "rap": 0.7}
-CHANNEL = {"pad": 0, "bass": 1, "pulse": 2, "lead": 3, "rap": 4}
-PROGRAM = {"pad": 89, "bass": 38, "pulse": 11, "lead": 85, "rap": 54}
+GAIN = {"pad": 0.8, "bass": 0.9, "pulse": 0.6, "lead": 0.9, "rap": 0.7, "kick": 0.9, "808": 0.85}
+CHANNEL = {"pad": 0, "bass": 1, "pulse": 2, "lead": 3, "rap": 4, "kick": 5, "808": 6}
+PROGRAM = {"pad": 89, "bass": 38, "pulse": 11, "lead": 85, "rap": 54, "kick": 118, "808": 38}
+TRACKS = (*TIMBRES, "kick", "808")
 LEAD_VIBRATO = (5.2, 35.0, 0.3)
 
 
@@ -126,6 +137,7 @@ class Song:
     ledger: Ledger
     fit: list[dict[str, int | str]] = field(default_factory=list)
     vocal_slots: list[Slot] = field(default_factory=list)
+    drum_search: list[dict[str, object]] = field(default_factory=list)
 
     @property
     def total_bars(self) -> int:
@@ -152,8 +164,13 @@ class Song:
         for name, ev in self.tracks.items():
             if not ev:
                 continue
-            vib = LEAD_VIBRATO if name == "lead" else None
-            x = render_events(ev, self.spec.tempo, sr, vibrato=vib, timbre=TIMBRES[name])
+            if name in ("kick", "808"):
+                x = render_drums(ev, self.spec.tempo, sr, name, self.spec.a4,
+                                 self.spec.kick_recipe or DEFAULT_KICK, self.spec.iron)
+            else:
+                vib = LEAD_VIBRATO if name == "lead" else None
+                x = render_events(ev, self.spec.tempo, sr, vibrato=vib, timbre=TIMBRES[name],
+                                  a4=self.spec.a4)
             stems[name] = [v * GAIN[name] for v in x]
         return stems
 
@@ -165,7 +182,7 @@ class Song:
 
     def write_all(self, out: Path, sr: int = 16000, stems: bool = True, mixer: str = "motif",
                   quality: str = "fast", target_lufs: float | None = None,
-                  vocal_style: str | None = None) -> dict[str, object]:
+                  vocal_style: str | None = None, cat: tuple[str, ...] = ()) -> dict[str, object]:
         """Every file goes through safe_join + atomic write; manifest is written last."""
         out.mkdir(parents=True, exist_ok=True)
         atomic_write_bytes(safe_join(out, "enigma.mid"), self.midi_bytes())
@@ -178,7 +195,7 @@ class Song:
                 target_lufs = get_style(vocal_style).get("suggested_lufs") or -16.0
         if mixer == "motif":
             left, right, rep = motif_mix(st, sr, target_lufs=target_lufs, quality=quality,
-                                         vocal_style=vocal_style)
+                                         vocal_style=vocal_style, cat=cat, tempo=self.spec.tempo)
             mix_report.update(rep)
             atomic_write_bytes(safe_join(out, "enigma.wav"), wav_bytes_stereo(left, right, sr))
         elif mixer == "simple":
@@ -190,6 +207,17 @@ class Song:
             for n, x in st.items():
                 atomic_write_bytes(safe_join(out, f"stem_{n}.wav"), wav_bytes(normalize(x), sr))
         atomic_write_text(safe_join(out, "suno.json"), json.dumps(self.suno_block(), indent=2))
+        tuning: dict[str, object] = {}
+        for dn in ("kick", "808"):
+            if self.tracks.get(dn) and dn in st:
+                tuning[dn] = tuning_report(st[dn], self.tracks[dn], self.spec.tempo, sr,
+                                           self.spec.a4, dn)
+        if self.drum_search:
+            atomic_write_text(safe_join(out, "drum_recipes.json"),
+                              json.dumps(self.drum_search, indent=2))
+        found = mix_report.get("cat", {}).get("search") if isinstance(mix_report.get("cat"), dict) else None
+        if found:
+            atomic_write_text(safe_join(out, "recipes_found.json"), json.dumps(found, indent=2))
         if self.vocal_slots:
             cond = conditioning(self.vocal_slots, self.spec.lyrics, self.spec.tempo,
                                 self.spec.vocal)
@@ -203,7 +231,8 @@ class Song:
             "sections": self.sections, "bars": self.total_bars,
             "files": {f: sha256_file(out / f) for f in files},
             "ledger_ok": self.ledger.verify(), "ledger": self.ledger.entries,
-            "fit": self.fit, "mix": mix_report,
+            "fit": self.fit, "mix": mix_report, "tuning": tuning,
+            "tuning_reference": {"a4_hz": self.spec.a4, "key": self.spec.key},
         }
         atomic_write_text(safe_join(out, "manifest.json"), json.dumps(manifest, indent=2))
         return manifest
@@ -213,7 +242,7 @@ def compose(spec: EnigmaSpec, orch: Orchestrator | None = None,
             max_avg_cost: float = 8.0) -> Song:
     orch = orch or Orchestrator()
     ledger = Ledger()
-    tracks: dict[str, list[Event]] = {n: [] for n in TIMBRES}
+    tracks: dict[str, list[Event]] = {n: [] for n in TRACKS}
     secs: list[dict[str, object]] = []
     vslots: list[Slot] = []
     start_bar = 0
@@ -232,7 +261,7 @@ def compose(spec: EnigmaSpec, orch: Orchestrator | None = None,
             avg = total_cost(vs) / len(vs)
             if avg > max_avg_cost:
                 raise QualityError(f"voicing too jumpy ({avg:.1f})")
-            t: dict[str, list[Event]] = {n: [] for n in TIMBRES}
+            t: dict[str, list[Event]] = {n: [] for n in TRACKS}
             vel = 0.35 + 0.25 * sec.density
             for bar, v in enumerate(vs):
                 b0 = off + bar * 4.0
@@ -240,6 +269,24 @@ def compose(spec: EnigmaSpec, orch: Orchestrator | None = None,
                 root = (_bass_midi(key_pc(spec.key)) if sec.name in ("intro", "outro")
                         else _bass_midi(chords[bar].root_pc))
                 t["bass"].append((b0, 4 * 0.98, root, 0.8))
+            if spec.drums:
+                kick_m = pitch_in_window(key_pc(spec.key), KICK_WINDOW)
+                loud = sec.density >= 0.5
+                kp = euclid(2 + round(3 * sec.density), 16) if loud else [0] * 16
+                if loud:
+                    kp[0] = 1
+                for bar, ch in enumerate(chords):
+                    b0 = off + bar * 4.0
+                    for step, on in enumerate(kp):
+                        if on:
+                            t["kick"].append((b0 + step * 0.25, 0.5, kick_m, 0.95 if step == 0 else 0.8))
+                    root = pitch_in_window(ch.root_pc, BASS_WINDOW)
+                    if loud:
+                        t["808"].append((b0, 2.8, root, 0.95))
+                        t["808"].append((b0 + 3.0, 0.9, root, 0.8))
+                    else:
+                        t["808"].append((b0, 3.8, pitch_in_window(key_pc(spec.key), BASS_WINDOW), 0.85))
+                t["bass"] = []
             if sec.density >= 0.2:
                 k = max(3, min(9, round(3 + 4 * sec.density)))
                 pat = euclid(k, 16)

@@ -17,3 +17,8 @@ is in `motif_weights/NOTICE.md`. Everything else remains original.
 `instrument/secret_voice/styles_v1.json` is generated from ljrseals-dev/secret-voice (MIT) and
 `instrument/voicechain.py` is a Python port of its DSP, written from reading its source; see
 `secret_voice/NOTICE.md`.
+
+## Update: Cutting the Cat and Fenwal-AJ
+`instrument/cat_recipes.py` ports recipes/metrics from ljrseals-dev "cutting-the-cat" (MIT, Lewis Seals and
+Crystal Cheairs); `drums.jiles_atherton` ports the Jiles-Atherton model from the Fenwal-AJ scaffold (MIT).
+Both were rewritten in stdlib Python from reading their source.

@@ -20,3 +20,7 @@
 12. "sexret-voice" was read as ljrseals-dev/secret-voice and "secret" as the book repo. The three "Book:" styles are
     my interpretation; the book gives no full parameter sets.
 13. Vocal-style stems are the engine's synth guide lead/rap, not recorded vocals.
+14. "key reference. A" was read as: A4 = 440 Hz tuning reference, and the demo key defaults to A. If you meant
+    something else (e.g. A = 432 Hz, or kicks always on A), use --a4 / --key.
+15. Kick/808 pitch windows (G1..F#2 and D1..C#2), sweep settings and the drum-recipe score weights are my choices.
+16. Brute Genius, Equation-Solver-v2 and equal_3 were not callable here; the recipe search is a plain grid search.
