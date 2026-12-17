@@ -364,8 +364,11 @@ def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] |
               vocal_style: str | None = None, cat: tuple[str, ...] = (),
               tempo: float = 90.0) -> tuple[list[float], list[float], dict[str, object]]:
     presets = load_role_presets()
-    style = None
-    if vocal_style:
+    style = fl_style = None
+    if vocal_style and vocal_style.startswith("frontline-"):
+        from .frontline import get_preset
+        fl_style = get_preset(vocal_style)  # raises KeyError for unknown ids
+    elif vocal_style:
         from .voicechain import get_style
         style = get_style(vocal_style)  # raises KeyError for unknown ids
     rmap = {**ROLE_MAP, **(role_map or {})}
@@ -378,6 +381,16 @@ def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] |
         if p is None:  # unknown role => no preset, centred (Motif: unknown sounds get none)
             rep.append({"stem": name, "role": None})
             pan, gain = 0.0, 1.0
+        elif fl_style is not None and role == "vocal":
+            from .frontline import run_frontline
+            xl, xr, chain = run_frontline(x, sr, fl_style["params"])
+            g = 10 ** (p.gain_db / 20.0) * 0.70710678  # dual-mono centre, same level as a centred mono stem
+            for i in range(len(xl)):
+                L[i] += xl[i] * g
+                R[i] += xr[i] * g
+            rep.append({"stem": name, "role": role, "pan": 0.0, **chain,
+                        "chain": f"frontline:{fl_style['name']}"})
+            continue
         elif style is not None and role == "vocal":
             from .voicechain import run_style
             x, chain = run_style(x, sr, style["params"])

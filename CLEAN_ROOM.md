@@ -22,3 +22,7 @@ is in `motif_weights/NOTICE.md`. Everything else remains original.
 `instrument/cat_recipes.py` ports recipes/metrics from ljrseals-dev "cutting-the-cat" (MIT, Lewis Seals and
 Crystal Cheairs); `drums.jiles_atherton` ports the Jiles-Atherton model from the Fenwal-AJ scaffold (MIT).
 Both were rewritten in stdlib Python from reading their source.
+
+## Update: Frontline, Markov, Hybrid vowels, ROMForge
+Ported/vendored from your repos: Frontline chain (no licence chosen upstream), `markov.py` (MIT, truncated to its
+code), vowel formant table (Hybrid-Pipeline, MIT), `.ukre` format reader (ROMForge, MIT, written from FORMAT.md).

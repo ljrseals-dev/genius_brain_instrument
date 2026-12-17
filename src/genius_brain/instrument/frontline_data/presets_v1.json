@@ -1,0 +1,76 @@
+{
+ "format": "frontline-presets",
+ "version": "1.0.0",
+ "source": "frontline Source/dsp/Chain.h kPresets (parsed, not retyped)",
+ "defaults": {
+  "input_db": 0.0,
+  "output_db": 0.0,
+  "clean": 4.0,
+  "bite": 5.5,
+  "squeeze": 6.0,
+  "grit": 3.5,
+  "slap_ms": 105.0,
+  "slap_level": 0.22,
+  "plate_sec": 1.3,
+  "plate_level": 0.18
+ },
+ "presets": [
+  {
+   "id": "frontline-verse-grit",
+   "name": "Verse Grit",
+   "values": {
+    "clean": 4.0,
+    "bite": 5.5,
+    "squeeze": 6.0,
+    "grit": 3.5,
+    "slap_ms": 105.0,
+    "slap_level": 0.22,
+    "plate_sec": 1.3,
+    "plate_level": 0.18
+   }
+  },
+  {
+   "id": "frontline-big-chorus",
+   "name": "Big Chorus",
+   "values": {
+    "clean": 4.0,
+    "bite": 6.0,
+    "squeeze": 7.0,
+    "grit": 4.5,
+    "slap_ms": 130.0,
+    "slap_level": 0.28,
+    "plate_sec": 2.0,
+    "plate_level": 0.3
+   }
+  },
+  {
+   "id": "frontline-clean-lead",
+   "name": "Clean Lead",
+   "values": {
+    "clean": 3.5,
+    "bite": 4.5,
+    "squeeze": 4.5,
+    "grit": 1.0,
+    "slap_ms": 95.0,
+    "slap_level": 0.12,
+    "plate_sec": 1.4,
+    "plate_level": 0.16
+   }
+  },
+  {
+   "id": "frontline-live-safe",
+   "name": "Live Safe",
+   "values": {
+    "clean": 5.0,
+    "bite": 2.5,
+    "squeeze": 3.0,
+    "grit": 2.0,
+    "slap_ms": 90.0,
+    "slap_level": 0.1,
+    "plate_sec": 0.9,
+    "plate_level": 0.08
+   }
+  }
+ ],
+ "sha256": "d82e67a7e073ca54699438eff185da548aaa784443f15bcd629daa37f64c124a"
+}

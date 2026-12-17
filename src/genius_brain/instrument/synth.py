@@ -12,6 +12,36 @@ from pathlib import Path
 from .theory import midi_to_hz
 
 HARMONICS = ((1, 1.0), (2, 0.45), (3, 0.22), (4, 0.10))
+TWO_PI = 2.0 * math.pi
+
+
+VOWELS: dict[str, tuple[tuple[float, float], ...]] = {
+    # (centre Hz, bandwidth Hz), from the Hybrid-Pipeline Universal_rom.py VOWEL_PRESETS
+    "a": ((730, 100), (1090, 120), (2440, 150)),
+    "e": ((530, 90), (1840, 130), (2480, 160)),
+    "i": ((270, 80), (2290, 150), (3010, 200)),
+    "o": ((460, 100), (1020, 120), (2520, 160)),
+    "u": ((300, 80), (870, 120), (2240, 180)),
+}
+
+
+def vowel_harmonics(f0: float, vowel: str, sr: float, max_h: int = 18) -> tuple[tuple[int, float], ...]:
+    """Source-filter approximation: a 1/k sawtooth source shaped by the vowel's resonances (unit-peak
+    2nd-order magnitude per formant, summed as in the ROM's parallel filters). Heuristic, unverified by listening."""
+    if vowel not in VOWELS:
+        raise ValueError(f"vowel must be one of {sorted(VOWELS)}")
+    out = []
+    for k in range(1, max_h + 1):
+        f = k * f0
+        if f > 0.45 * sr:
+            break
+        h = 0.0
+        for fc, bw in VOWELS[vowel]:
+            q = fc / bw
+            h += 1.0 / math.sqrt(1.0 + (q * (f / fc - fc / f)) ** 2)
+        out.append((k, (1.0 / k) * (0.12 + h)))
+    peak = max((a for _, a in out), default=1.0)
+    return tuple((k, a / peak) for k, a in out if a / peak > 0.01)
 
 
 @dataclass
@@ -32,6 +62,7 @@ class _Voice:
     vib_delay: float = 0.25
     t: float = 0.0
     harmonics: tuple[tuple[int, float], ...] = HARMONICS
+    table: list[float] | None = None
 
     def next(self) -> float:
         if self.stage == "attack":
@@ -44,7 +75,14 @@ class _Voice:
                 self.level, self.stage = self.sustain, "sustain"
         elif self.stage == "release":
             self.level *= math.exp(-6.9 / max(1.0, self.release * self.sr))
-        s = sum(a * math.sin(h * self.phase) for h, a in self.harmonics)
+        tb = self.table
+        if tb is not None:
+            pos = self.phase * (len(tb) / TWO_PI)
+            i0 = int(pos) % len(tb)
+            fr = pos - int(pos)
+            s = 1.5 * (tb[i0] + fr * (tb[(i0 + 1) % len(tb)] - tb[i0]))
+        else:
+            s = sum(a * math.sin(h * self.phase) for h, a in self.harmonics)
         inc = self.inc
         if self.vib_depth > 0.0 and self.t >= self.vib_delay:
             tv = self.t - self.vib_delay
@@ -73,6 +111,8 @@ class Synth:
     vib_delay: float = 0.25
     harmonics: tuple[tuple[int, float], ...] = HARMONICS
     a4: float = 440.0
+    vowel: str | None = None
+    table: list[float] | None = None
     _voices: dict[int, _Voice] = field(default_factory=dict)
     _dying: list[_Voice] = field(default_factory=list)
 
@@ -82,11 +122,13 @@ class Synth:
         self.note_off(midi)
         if len(self._voices) >= self.max_voices:
             self.note_off(next(iter(self._voices)))
-        inc = 2 * math.pi * midi_to_hz(midi, self.a4) / self.sr
+        hz = midi_to_hz(midi, self.a4)
+        harm = vowel_harmonics(hz, self.vowel, self.sr) if self.vowel else self.harmonics
+        inc = 2 * math.pi * hz / self.sr
         self._voices[midi] = _Voice(midi, max(0.0, min(1.0, vel)), inc, self.sr,
                                     self.attack, self.decay, self.sustain, self.release,
                                     vib_rate=self.vib_rate, vib_depth=self.vib_depth,
-                                    vib_delay=self.vib_delay, harmonics=self.harmonics)
+                                    vib_delay=self.vib_delay, harmonics=harm, table=self.table)
 
     def note_off(self, midi: int) -> None:
         v = self._voices.pop(midi, None)
@@ -125,7 +167,7 @@ def render_events(events: list[tuple[float, float, int, float]], tempo: float,
     tl.sort()
     synth = Synth(sr=sr, a4=a4)
     for k, v in (timbre or {}).items():
-        if k in ("attack", "decay", "sustain", "release", "harmonics"):
+        if k in ("attack", "decay", "sustain", "release", "harmonics", "vowel", "table"):
             setattr(synth, k, v)
     if vibrato is not None:
         synth.vib_rate, synth.vib_depth, synth.vib_delay = vibrato

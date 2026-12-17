@@ -93,9 +93,24 @@ the winner; the ranking is in `recipes_found.json`. This is not the Brute Genius
 Equation-Solver-v2 (neither was reachable from here), and `koan_score` is an unvalidated heuristic. A
 `cycle` step replaces the mix's own side signal with a regenerated one.
 
+## Frontline rock-vocal chain
+`--vocal-style frontline-verse-grit | frontline-big-chorus | frontline-clean-lead | frontline-live-safe` runs
+the lead/rap stems through a port of Frontline's chain (Grit tanh saturation with anti-aliasing, gentle expander,
+low cut + 300 Hz cut, 6.5 kHz de-esser, compressor, body/presence/air EQ, parallel slap + 4-line plate, -1 dBFS
+sample-peak limiter). Presets are parsed from the plugin source. Static parameters (no 10 ms glide); a mono stem
+is treated as dual-mono so the plate is stereo. Frontline itself says it has not been listened to or tried in a DAW.
+
+## Markov harmony, vowel lead, ROMForge voices
+- `--harmony markov`: verse/bridge chords come from a Markov chain (your vendored `markov.py`) over modal
+  roman numerals; the transition weights are my design. Deterministic per seed.
+- `--lead-vowel a|e|i|o|u`: formant-shaped lead (vowel formants from your Hybrid-Pipeline ROM generator, applied
+  as a source-filter harmonic shape). Heuristic; unverified by listening.
+- `--rom file.ukre --lead-wave "Vowel A Saw" --pad-wave Triangle`: wavetable voices from a ROMForge ROM
+  (defensive loader; `rom-list` shows names). Tables are 2048 samples with no mip-mapping, so very high notes can alias.
+
 ## Status (honest)
 - Tested: router, escalation, ledger tamper detection, redaction, voicing optimality, MIDI header,
-  synth envelopes/polyphony, escalation end to end (67 tests).
+  synth envelopes/polyphony, escalation end to end (84 tests).
 - Not done: real-time audio output, Web MIDI input, GUI, a sound that rivals a sampled instrument,
   real model providers (both are STUBs), lint/type-check runs.
 - See `docs/ROADMAP.md` for the path to a full instrument and `docs/RESEARCH.md` for sources.

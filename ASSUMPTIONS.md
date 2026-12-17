@@ -24,3 +24,7 @@
     something else (e.g. A = 432 Hz, or kicks always on A), use --a4 / --key.
 15. Kick/808 pitch windows (G1..F#2 and D1..C#2), sweep settings and the drum-recipe score weights are my choices.
 16. Brute Genius, Equation-Solver-v2 and equal_3 were not callable here; the recipe search is a plain grid search.
+17. Roman-numeral accidentals are relative to the MAJOR scale (bII = lowered 2nd, bVII = lowered 7th); bare numerals are
+    diatonic to the mode. Earlier builds applied accidentals to the mode's own degree, which made e.g. "bII" in A
+    phrygian play A (not Bb) and "bVII" in A minor play F# (not G). Fixed; earlier demo harmony differed from its labels.
+18. Markov transition weights, the vowel source-filter shaping and the Frontline-to-mixer level (dual-mono, -3 dB) are my choices.

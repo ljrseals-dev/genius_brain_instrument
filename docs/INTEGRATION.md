@@ -55,3 +55,20 @@ transformer; run at base rate, no oversampling). The DAC-style RVQ codec and the
 
 ## Tuning reference
 A4 = 440 Hz by default (`--a4`). Equal temperament throughout. The kick/808 pitch windows are my choice.
+
+## Frontline (`instrument/frontline.py`)
+Port of `Source/dsp/Chain.h`; presets parsed from `kPresets`. Not ported: the JUCE plugin shell, parameter smoothing,
+true-peak limiting (upstream does not have it either). Licence: Frontline's README says none chosen (all rights reserved).
+
+## Markov (`instrument/markov.py`, `harmony.py`)
+`markov.py` is vendored from the Markov repo (MIT). **The uploaded file was wrapped in a markdown code fence with
+README text appended, so it could not be imported (SyntaxError at line 737).** I kept only the code between the fences
+(733 lines, unchanged) and it passes its own demo. Fix the original before publishing it.
+
+## Hybrid-Pipeline (vowel formants) and ROMForge (`synth.py`, `rom.py`)
+Vowel formant table taken from `Universal_rom.py`; the ROM generator itself (NumPy/SciPy) is not used. `.ukre` ROMs are
+loaded with bounds/finite checks. Not used: the C++ engine, C ABI, preset banks, or the Hybrid DSP chains.
+
+## Not yet integrated (uploaded, only skimmed)
+Endless Engine (infinite deterministic Tick stream) and GM-Helpers (large helper catalogue). Note the Endless Engine
+README says "All rights reserved" (Lewis Seals and Sexyy Redd) while the repo ships MIT LICENSE files; settle that before reuse.

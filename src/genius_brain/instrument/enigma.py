@@ -21,6 +21,7 @@ from .fx import normalize, reverb
 from .drums import (BASS_WINDOW, DEFAULT_KICK, KICK_WINDOW, DrumRecipe, pitch_in_window,
                     render_drums, tuning_report)
 from .harmonia_bridge import conditioning
+from .harmony import markov_progression
 from .midi import to_smf_multitrack
 from .safeio import atomic_write_bytes, atomic_write_text, safe_join, sha256_file
 from .mixer import motif_mix
@@ -66,6 +67,11 @@ class EnigmaSpec:
     a4: float = 440.0  # tuning reference for every pitched stem
     kick_recipe: DrumRecipe | None = None
     iron: float = 0.0  # 0..1 Jiles-Atherton colour on the 808
+    harmony: str = "templates"  # "templates" | "markov" (vendored Markov toolkit)
+    lead_vowel: str | None = None  # a/e/i/o/u: formant-shaped singing-like lead timbre
+    rom: str | None = None  # path to a ROMForge .ukre wavetable ROM
+    lead_wave: str | None = None  # waveform index or (partial) name in the ROM
+    pad_wave: str | None = None
 
     def __post_init__(self) -> None:
         if self.mode not in TEMPLATES:
@@ -73,6 +79,14 @@ class EnigmaSpec:
         key_pc(self.key)
         if not 400.0 <= self.a4 <= 480.0:
             raise ValueError("a4 must be within 400..480 Hz")
+        if (self.lead_wave or self.pad_wave) and not self.rom:
+            raise ValueError("lead_wave / pad_wave need rom=<path to .ukre>")
+        if self.lead_wave and self.lead_vowel:
+            raise ValueError("choose either lead_wave or lead_vowel")
+        if self.harmony not in ("templates", "markov"):
+            raise ValueError("harmony must be 'templates' or 'markov'")
+        if self.lead_vowel is not None and self.lead_vowel not in "aeiou":
+            raise ValueError("lead_vowel must be one of a, e, i, o, u")
         if not 0.0 <= self.iron <= 1.0:
             raise ValueError("iron must be 0..1")
         if self.vocal not in ("none", "singer", "biggie"):
@@ -120,6 +134,8 @@ def _tokens(spec: EnigmaSpec, sec_index: int, sec: SectionSpec) -> list[str]:
     toks = [base[i % len(base)] for i in range(sec.bars)]
     if sec.name == "intro":
         toks = [base[0]] * sec.bars
+    if spec.harmony == "markov" and sec.name in ("verse", "bridge"):
+        toks = markov_progression(spec.mode, sec.bars, spec.seed * 100 + sec_index)
     if sec.name == "outro":
         toks = [base[0]] * (sec.bars - 1) + ["bII"]  # unresolved: ends on the flat-II colour
     return toks
@@ -161,6 +177,13 @@ class Song:
 
     def render_stems(self, sr: int) -> dict[str, list[float]]:
         stems: dict[str, list[float]] = {}
+        rom_tables: dict[str, list[float]] = {}
+        if self.spec.rom:
+            from .rom import load_ukre
+            rom = load_ukre(self.spec.rom)
+            for trk, key in (("lead", self.spec.lead_wave), ("pad", self.spec.pad_wave)):
+                if key is not None:
+                    rom_tables[trk] = rom.table(key)
         for name, ev in self.tracks.items():
             if not ev:
                 continue
@@ -169,8 +192,12 @@ class Song:
                                  self.spec.kick_recipe or DEFAULT_KICK, self.spec.iron)
             else:
                 vib = LEAD_VIBRATO if name == "lead" else None
-                x = render_events(ev, self.spec.tempo, sr, vibrato=vib, timbre=TIMBRES[name],
-                                  a4=self.spec.a4)
+                tim = dict(TIMBRES[name])
+                if name == "lead" and self.spec.lead_vowel:
+                    tim["vowel"] = self.spec.lead_vowel
+                if name in rom_tables:
+                    tim["table"] = rom_tables[name]
+                x = render_events(ev, self.spec.tempo, sr, vibrato=vib, timbre=tim, a4=self.spec.a4)
             stems[name] = [v * GAIN[name] for v in x]
         return stems
 
@@ -190,7 +217,7 @@ class Song:
         mix_report: dict[str, object] = {"mixer": mixer}
         if target_lufs is None:  # an explicit value wins; else the style's suggestion; else -16
             target_lufs = -16.0
-            if vocal_style:
+            if vocal_style and not vocal_style.startswith("frontline-"):
                 from .voicechain import get_style
                 target_lufs = get_style(vocal_style).get("suggested_lufs") or -16.0
         if mixer == "motif":

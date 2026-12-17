@@ -16,8 +16,15 @@ def test_euclid_patterns():
 
 
 def test_accidentals_and_all_templates_parse():
-    assert parse_chord("bII", "D", "phrygian").root_pc == (2 + 1 - 1) % 12
-    assert parse_chord("bVII", "A", "minor").root_pc == (9 + 10 - 1) % 12
+    names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    assert names[parse_chord("bII", "A", "phrygian").root_pc] == "A#"  # Bb: the lowered 2nd
+    assert names[parse_chord("bII", "D", "phrygian").root_pc] == "D#"
+    assert names[parse_chord("bVII", "A", "minor").root_pc] == "G"
+    assert names[parse_chord("bVI", "A", "minor").root_pc] == "F"
+    assert names[parse_chord("bII", "A", "harmonic_minor").root_pc] == "A#"  # Neapolitan
+    assert names[parse_chord("bVII", "A", "mixolydian").root_pc] == "G"
+    assert names[parse_chord("iv", "A", "phrygian").root_pc] == "D"  # bare numerals stay diatonic to the mode
+    assert parse_chord("bII", "A", "phrygian").quality == "maj" 
     for mode, temps in TEMPLATES.items():
         for t in temps:
             for tok in t.split():

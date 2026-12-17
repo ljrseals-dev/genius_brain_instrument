@@ -70,8 +70,11 @@ def parse_chord(token: str, key: str, mode: str = "major") -> Chord:
         q = "dom7" if upper else "min7"
     else:
         q = "maj" if upper else "min"
-    shift = {"b": -1, "#": 1, "": 0}[m.group("a")]
-    return Chord((key_pc(key) + SCALES[mode][deg - 1] + shift) % 12, q)
+    acc = m.group("a")
+    # Standard roman-numeral convention: an accidental is relative to the MAJOR scale (bII = lowered 2nd,
+    # bVII = lowered 7th); a bare numeral is diatonic to the current mode.
+    offset = (SCALES["major"][deg - 1] + {"b": -1, "#": 1}[acc]) if acc else SCALES[mode][deg - 1]
+    return Chord((key_pc(key) + offset) % 12, q)
 
 
 def parse_progression(text: str, key: str, mode: str = "major") -> list[Chord]:

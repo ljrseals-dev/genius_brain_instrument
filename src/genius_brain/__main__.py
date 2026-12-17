@@ -50,8 +50,16 @@ def main() -> int:
     e.add_argument("--a4", type=float, default=440.0, help="tuning reference, Hz (default 440)")
     e.add_argument("--iron", type=float, default=0.0, help="0..1 Jiles-Atherton colour on the 808")
     e.add_argument("--search-drums", action="store_true", help="brute-force kick recipes, use the best")
+    e.add_argument("--harmony", choices=["templates", "markov"], default="templates")
+    e.add_argument("--lead-vowel", choices=list("aeiou"), default=None,
+                   help="formant-shaped singing-like lead timbre")
+    e.add_argument("--rom", default=None, help="ROMForge .ukre wavetable ROM")
+    e.add_argument("--lead-wave", default=None, help="ROM waveform index or name for the lead")
+    e.add_argument("--pad-wave", default=None, help="ROM waveform index or name for the pad")
     e.add_argument("--cat", default="", help="comma list: anchor,cycle:0.3,orbit:beat:0.6,... or 'auto'")
     sub.add_parser("styles", help="list the Secret Voice vocal styles")
+    rl = sub.add_parser("rom-list", help="list waveforms in a ROMForge .ukre ROM")
+    rl.add_argument("rom")
     v = sub.add_parser("verify", help="verify an output folder against its manifest.json")
     v.add_argument("dir")
     a = ap.parse_args()
@@ -60,6 +68,16 @@ def main() -> int:
         for st in load_catalog()["styles"]:
             lu = st.get("suggested_lufs")
             print(f"{st['id']:26s} {st['name']:30s} {('%g LUFS' % lu) if lu else '-':>10s}  {st['origin']}")
+        from .instrument.frontline import load_catalog as fl_catalog
+        for st in fl_catalog()["presets"]:
+            print(f"{st['id']:26s} {st['name']:30s} {'-':>10s}  Frontline Chain.h kPresets (rock vocal chain)")
+        return 0
+    if a.cmd == "rom-list":
+        from .instrument.rom import load_ukre
+        r = load_ukre(a.rom)
+        print(f"{len(r.waves)} waveforms, {r.table_len} samples each, ref {r.sample_rate} Hz")
+        for i, m in enumerate(r.meta):
+            print(f"{i:4d}  {m.get('name', '?'):34s} {m.get('category', '')}")
         return 0
     if a.cmd == "verify":
         from .instrument.safeio import verify_manifest
@@ -77,7 +95,9 @@ def main() -> int:
             found = search_kick_recipes(f_t, min(a.sr, 16000))
             recipe = DrumRecipe(**found[0]["recipe"]) if found else None
         song = compose(EnigmaSpec(a.key, a.mode, a.tempo, a.seed, vocal=a.vocal, lyrics=lyr,
-                                  drums=a.drums, a4=a.a4, kick_recipe=recipe, iron=a.iron))
+                                  drums=a.drums, a4=a.a4, kick_recipe=recipe, iron=a.iron,
+                                  harmony=a.harmony, lead_vowel=a.lead_vowel, rom=a.rom,
+                                  lead_wave=a.lead_wave, pad_wave=a.pad_wave))
         song.drum_search = found
         m = song.write_all(Path(a.out), a.sr, stems=not a.no_stems, mixer=a.mixer,
                            quality=a.quality, target_lufs=a.target_lufs, vocal_style=a.vocal_style,
