@@ -28,3 +28,6 @@
     diatonic to the mode. Earlier builds applied accidentals to the mode's own degree, which made e.g. "bII" in A
     phrygian play A (not Bb) and "bVII" in A minor play F# (not G). Fixed; earlier demo harmony differed from its labels.
 18. Markov transition weights, the vowel source-filter shaping and the Frontline-to-mixer level (dual-mono, -3 dB) are my choices.
+19. Track->DeFormer family mapping (pad/pulse/ambient -> keys, hats/snare/kick -> drums, birds/riser -> sfx, etc.),
+    per-stem pans for roles without a Motif preset, and the layer arrangements are my choices.
+20. 44.1 kHz renders work (about 95 s for the full arrangement); earlier demos used 16 kHz (8 kHz bandwidth).

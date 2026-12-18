@@ -161,3 +161,14 @@ def check_wav(path: Path, fmin: float = 100.0, fmax: float = 900.0) -> dict[str,
     voiced = [v for v in f0 if v]
     return {"frames": len(f0), "voiced_ratio": len(voiced) / len(f0) if f0 else 0.0,
             "vibrato": vibrato_stats(f0, hop_s)}
+
+
+def harmonic_levels(x: list[float], sr: int, f0: float, n: int = 5) -> list[float]:
+    """Amplitude of harmonics 1..n of f0 (single-bin DFT at the exact frequencies). Use whole cycles for accuracy."""
+    out = []
+    for k in range(1, n + 1):
+        w = 2 * math.pi * k * f0 / sr
+        a = sum(v * math.cos(w * i) for i, v in enumerate(x))
+        b = sum(v * math.sin(w * i) for i, v in enumerate(x))
+        out.append(2.0 * math.hypot(a, b) / max(1, len(x)))
+    return out

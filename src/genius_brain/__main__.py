@@ -50,9 +50,15 @@ def main() -> int:
     e.add_argument("--a4", type=float, default=440.0, help="tuning reference, Hz (default 440)")
     e.add_argument("--iron", type=float, default=0.0, help="0..1 Jiles-Atherton colour on the 808")
     e.add_argument("--search-drums", action="store_true", help="brute-force kick recipes, use the best")
+    e.add_argument("--tape-stage", choices=["motif", "off"], default="motif",
+                   help="tape saturation before the Frontline chain (default: the Motif vocal tape stage)")
     e.add_argument("--harmony", choices=["templates", "markov"], default="templates")
     e.add_argument("--lead-vowel", choices=list("aeiou"), default=None,
                    help="formant-shaped singing-like lead timbre")
+    e.add_argument("--layers", default="", help="comma list or 'all': ambient,strings,piano,bells,wind,guitar,"
+                   "e_guitar,sitar,birds,hats,snare,riser")
+    e.add_argument("--group-stems", action="store_true",
+                   help="also write stems grouped into DeFormer's 12 instrument families")
     e.add_argument("--rom", default=None, help="ROMForge .ukre wavetable ROM")
     e.add_argument("--lead-wave", default=None, help="ROM waveform index or name for the lead")
     e.add_argument("--pad-wave", default=None, help="ROM waveform index or name for the pad")
@@ -86,7 +92,7 @@ def main() -> int:
         return 1 if probs else 0
     if a.cmd == "enigma":
         from .instrument.drums import KICK_WINDOW, DrumRecipe, pitch_in_window, search_kick_recipes
-        from .instrument.enigma import EnigmaSpec, compose
+        from .instrument.enigma import LAYERS, EnigmaSpec, compose
         from .instrument.theory import key_pc, midi_to_hz
         lyr = Path(a.lyrics_file).read_text() if a.lyrics_file else ""
         recipe, found = None, []
@@ -97,11 +103,13 @@ def main() -> int:
         song = compose(EnigmaSpec(a.key, a.mode, a.tempo, a.seed, vocal=a.vocal, lyrics=lyr,
                                   drums=a.drums, a4=a.a4, kick_recipe=recipe, iron=a.iron,
                                   harmony=a.harmony, lead_vowel=a.lead_vowel, rom=a.rom,
-                                  lead_wave=a.lead_wave, pad_wave=a.pad_wave))
+                                  lead_wave=a.lead_wave, pad_wave=a.pad_wave,
+                                  layers=LAYERS if a.layers == "all" else tuple(x for x in a.layers.split(",") if x)))
         song.drum_search = found
         m = song.write_all(Path(a.out), a.sr, stems=not a.no_stems, mixer=a.mixer,
                            quality=a.quality, target_lufs=a.target_lufs, vocal_style=a.vocal_style,
-                           cat=tuple(x for x in a.cat.split(",") if x))
+                           cat=tuple(x for x in a.cat.split(",") if x), tape_stage=a.tape_stage,
+                           group_stems=a.group_stems)
         print(f"{m['bars']} bars, gears={[s['gear'] for s in m['sections']]}, "
               f"ledger_ok={m['ledger_ok']}")
         for k, t in m["tuning"].items():

@@ -1,5 +1,5 @@
 # Roadmap: from engine to full instrument
-Done since first draft: studio QA metrics, flows, enigma composer, safe I/O, Harmonia gate, **stereo Motif mixing**, **Secret Voice styles**, **tuned kick/808**, **Cat recipes + search**, **Frontline**, **Markov harmony**, **vowel lead**, **ROM voices**.
+Done since first draft: studio QA metrics, flows, enigma composer, safe I/O, Harmonia gate, **stereo Motif mixing**, **Secret Voice styles**, **tuned kick/808**, **Cat recipes + search**, **Frontline**, **Markov harmony**, **vowel lead**, **ROM voices**, **12 extra layers + ambient field**, **DeFormer-family stem export**.
 Ordered by what blocks a playable instrument.
 1. **Real-time audio out**: wrap `Synth.render_block` in an AudioWorklet (browser) or a
    JUCE/Cmajor processor (native). Pure Python is offline-only; port the DSP to Rust/C++ -> WASM

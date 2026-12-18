@@ -72,3 +72,20 @@ loaded with bounds/finite checks. Not used: the C++ engine, C ABI, preset banks,
 ## Not yet integrated (uploaded, only skimmed)
 Endless Engine (infinite deterministic Tick stream) and GM-Helpers (large helper catalogue). Note the Endless Engine
 README says "All rights reserved" (Lewis Seals and Sexyy Redd) while the repo ships MIT LICENSE files; settle that before reuse.
+
+## Ambient Town, DeFormer, and the links you sent
+- Used (public): the Every Frontier "Ambient Town" experiment page (field = 24 rows front to back, loops of unequal
+  length, strokes sink with age, sounds made algorithmically and kept as MIDI so they follow the key, a depth layer).
+- Not available: the Every article "Build your own DAW" is paywalled after its introduction; ambient.town is a
+  JavaScript app with no readable code; the X posts block automated access. So Kieran's actual algorithms were NOT
+  learned, only the described behaviours were implemented. All numeric mappings (gain/low-pass/reverb per row, loop
+  lengths, sink rate) are my choices.
+- DeFormer: the 12 stem names come from its Hugging Face/GitHub listing; no model code or weights are used.
+- A separate public project (ambient-gen) was read only as a reference for open voicings; none of its code is used.
+
+## ROMForge caveat found while checking tape/saturation
+ROMForge bakes tanh soft saturation into its waves, which can mask a chain with no saturation of its own. Its "Vowel"
+waves also run the formant filters in absolute Hz on a single-cycle 2048-sample table (as if at 44.1 kHz), so the
+formants are pinned to harmonic numbers (about 34 for A, 12-13 for I) instead of fixed frequencies; played at pitch
+they are not vowels. Use `--lead-vowel` (pitch-aware source-filter) for singing-like timbre. The same pattern is in
+`Universal_rom.py`. The generators' `.bin` output format is not supported by the `.ukre` loader.

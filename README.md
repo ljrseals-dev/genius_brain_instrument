@@ -108,9 +108,25 @@ is treated as dual-mono so the plate is stereo. Frontline itself says it has not
 - `--rom file.ukre --lead-wave "Vowel A Saw" --pad-wave Triangle`: wavetable voices from a ROMForge ROM
   (defensive loader; `rom-list` shows names). Tables are 2048 samples with no mip-mapping, so very high notes can alias.
 
+## More tracks, the ambient field and DeFormer's 12 stems
+`--layers all` (or a comma list) adds: ambient, strings, piano, bells, wind, guitar, e_guitar, sitar, birds, hats,
+snare, riser. Plucks use Karplus-Strong with a fractional delay (measured within 15 cents), bells are inharmonic
+partials, birds are key-following chirps (tonal centres in the scale), the riser is a noise sweep.
+`ambient` follows the behaviours Ambient Town documents publicly (not its code): a 24-row room where lower rows are
+quieter, duller and wetter; loops of pairwise-coprime lengths that never line up; strokes that sink a few rows on each
+pass and fade at the back wall; notes drawn from the current key and mode. `--group-stems` writes the stems folded
+into DeFormer's 12 instrument families (drums, bass, vocals, piano, ac_guitar, e_guitar, wind, pitched_perc, keys,
+sitar, sfx, strings) as `deformer_*.wav` (the track-to-family mapping is mine). That gives you a synthetic
+multitrack with exact ground truth in that taxonomy.
+
+## Tape stage before Frontline
+Frontline's own Grit is tanh saturation, and the Frontline path used to bypass the Motif vocal tape stage. Now
+`--tape-stage motif` (default) runs the Motif vocal tape shaper (drive 2 dB, mix 20%, verified weights) first, then the
+Frontline chain; `--tape-stage off` restores the old behaviour. Test: harmonic content relative to the fundamental rises with the stage on.
+
 ## Status (honest)
 - Tested: router, escalation, ledger tamper detection, redaction, voicing optimality, MIDI header,
-  synth envelopes/polyphony, escalation end to end (84 tests).
+  synth envelopes/polyphony, escalation end to end (95 tests).
 - Not done: real-time audio output, Web MIDI input, GUI, a sound that rivals a sampled instrument,
   real model providers (both are STUBs), lint/type-check runs.
 - See `docs/ROADMAP.md` for the path to a full instrument and `docs/RESEARCH.md` for sources.

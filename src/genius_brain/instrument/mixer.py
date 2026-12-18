@@ -354,7 +354,8 @@ def loudness(left: list[float], right: list[float], sr: int) -> dict[str, float]
 
 # ---------------- mix ----------------
 ROLE_MAP = {"pad": "keys", "bass": "bass", "pulse": "guitar", "lead": "vocal", "rap": "vocal",
-            "kick": "kick", "808": "bass"}
+            "kick": "kick", "808": "bass", "snare": "snare", "hats": "hihat", "piano": "keys",
+            "guitar": "guitar"}
 R_DELAYS = (31.3, 35.9, 42.7, 46.1)
 
 
@@ -362,7 +363,8 @@ def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] |
               target_lufs: float = -16.0, tp_ceiling_db: float = -1.0, reverb_mix: float = 0.28,
               quality: str = "fast",
               vocal_style: str | None = None, cat: tuple[str, ...] = (),
-              tempo: float = 90.0) -> tuple[list[float], list[float], dict[str, object]]:
+              tempo: float = 90.0, frontline_tape: str = "motif",
+              pans: dict[str, float] | None = None) -> tuple[list[float], list[float], dict[str, object]]:
     presets = load_role_presets()
     style = fl_style = None
     if vocal_style and vocal_style.startswith("frontline-"):
@@ -378,17 +380,23 @@ def motif_mix(stems: dict[str, list[float]], sr: int, role_map: dict[str, str] |
     for name, x in stems.items():
         role = rmap.get(name)
         p = presets.get(role) if role else None
-        if p is None:  # unknown role => no preset, centred (Motif: unknown sounds get none)
-            rep.append({"stem": name, "role": None})
-            pan, gain = 0.0, 1.0
+        if p is None:  # unknown role => no preset (Motif: unknown sounds get none); pan from the engine's table
+            pan, gain = (pans or {}).get(name, 0.0), 1.0
+            rep.append({"stem": name, "role": None, "pan": pan})
         elif fl_style is not None and role == "vocal":
             from .frontline import run_frontline
-            xl, xr, chain = run_frontline(x, sr, fl_style["params"])
+            xin, tape_rep = x, "off"
+            if frontline_tape == "motif" and p.sat:  # character first: the Motif vocal tape stage
+                os_f = min(p.oversample, 2) if quality == "fast" else p.oversample
+                xin = saturate(x, sr, p.kind, p.drive_db, p.mix, p.trim_db, os_f)
+                tape_rep = {"kind": p.kind, "drive_db": p.drive_db, "mix": round(p.mix, 3),
+                            "neural_table": shaper_table(p.kind).valid}
+            xl, xr, chain = run_frontline(xin, sr, fl_style["params"])
             g = 10 ** (p.gain_db / 20.0) * 0.70710678  # dual-mono centre, same level as a centred mono stem
             for i in range(len(xl)):
                 L[i] += xl[i] * g
                 R[i] += xr[i] * g
-            rep.append({"stem": name, "role": role, "pan": 0.0, **chain,
+            rep.append({"stem": name, "role": role, "pan": 0.0, **chain, "tape_stage": tape_rep,
                         "chain": f"frontline:{fl_style['name']}"})
             continue
         elif style is not None and role == "vocal":
